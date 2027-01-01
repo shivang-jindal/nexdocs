@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NexDocs — offline word processor</title>
+<style>
+  :root{
+    --navy:#16324f; --navy2:#1e4170; --accent:#2563eb; --accent-soft:#e8effc;
+    --ink:#17202b; --muted:#66738a; --line:#d7dee9; --line2:#e8edf4;
+    --bg:#dfe4ec; --panel:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:13px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  button:disabled{opacity:.38;cursor:default}
+  select,input[type="text"]{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px;padding:2px 6px}
+  input[type="color"]{width:26px;height:22px;border:1px solid var(--line);border-radius:4px;padding:0;background:#fff;cursor:pointer}
+
+  .appbar{background:linear-gradient(180deg,var(--navy2),var(--navy));color:#fff;display:flex;align-items:center;gap:14px;padding:7px 14px}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;letter-spacing:.02em;white-space:nowrap}
+  .brand .mark{width:26px;height:26px;border-radius:6px;background:var(--accent);display:grid;place-items:center;font-size:14px;font-weight:800}
+  #docTitle{background:transparent;border:1px solid transparent;color:#fff;font-weight:600;width:230px;padding:3px 8px;border-radius:4px}
+  #docTitle:hover{border-color:#ffffff44}
+  #docTitle:focus{border-color:#ffffff88;outline:none;background:#ffffff14}
+  #docSelect{background:#ffffff14;border-color:#ffffff33;color:#fff;max-width:220px}
+  #docSelect option{color:#111}
+  .appbar .spacer{flex:1}
+  .appbar .hint{font-size:11px;color:#b9c7de;white-space:nowrap}
+
+  .ribbon{background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:stretch;gap:2px;padding:6px 10px 4px;overflow-x:auto}
+  .rgroup{display:flex;flex-direction:column;padding:0 10px;border-right:1px solid var(--line2);min-width:max-content}
+  .rgroup:last-child{border-right:0}
+  .rgroup .tools{display:flex;align-items:center;gap:2px;flex:1}
+  .rgroup .glabel{text-align:center;font-size:10px;color:var(--muted);padding-top:3px;letter-spacing:.03em}
+  .rbtn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 7px;border-radius:5px;font-size:10.5px;color:var(--ink);min-width:34px}
+  .rbtn:hover{background:var(--accent-soft)}
+  .rbtn .ic{font-size:15px;line-height:1.15;font-weight:700}
+  .rbtn.wide{flex-direction:row;font-size:12px;gap:5px;padding:5px 9px}
+  .vsep{width:1px;background:var(--line2);margin:2px 4px}
+
+  .findbar{background:#fff8e6;border-bottom:1px solid var(--line);display:none;align-items:center;gap:8px;padding:5px 14px;font-size:12px}
+  .findbar.show{display:flex}
+
+  .desk{flex:1;overflow:auto;padding:28px 16px 48px}
+  .page{background:#fff;max-width:794px;min-height:1123px;margin:0 auto;padding:72px;box-shadow:0 2px 14px #0003;border-radius:2px;outline:none}
+  .page h1{font-size:28px;line-height:1.25;margin:.4em 0 .5em}
+  .page h2{font-size:21px;line-height:1.3;margin:.9em 0 .4em}
+  .page h3{font-size:17px;line-height:1.35;margin:.9em 0 .35em}
+  .page p{margin:.45em 0}
+  .page ul,.page ol{margin:.45em 0;padding-left:2em}
+  .page table{border-collapse:collapse;margin:.6em 0}
+  .page td,.page th{border:1px solid #b8c2d4;padding:4px 9px}
+  .page a{color:var(--accent)}
+  .page hr{border:0;border-top:1px solid var(--line);margin:1em 0}
+  .page .pagebreak{border-top:2px dashed var(--accent);margin:1.2em 0;position:relative;height:0}
+  .page .pagebreak::after{content:"page break";position:absolute;right:0;top:-9px;background:#fff;color:var(--accent);font-size:10px;padding:0 6px}
+
+  .statusbar{background:var(--navy);color:#c4d2e8;font-size:11.5px;padding:3px 12px;display:flex;gap:18px}
+  .statusbar .spacer{flex:1}
+  .toast{position:fixed;bottom:44px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:8px 16px;border-radius:6px;font-size:12.5px;box-shadow:0 6px 24px #0004;display:none;z-index:50}
+  .toast.show{display:block}
+
+  @media print{
+    @page{size:A4;margin:18mm}
+    body{background:#fff}
+    .appbar,.ribbon,.findbar,.statusbar,.toast{display:none !important}
+    .desk{overflow:visible;padding:0}
+    .page{max-width:none;min-height:0;margin:0;padding:0;box-shadow:none}
+    .page .pagebreak{break-after:page;border-top:0}
+    .page .pagebreak::after{display:none}
+  }
+</style>
+</head>
+<body>
+  <div class="appbar">
+    <div class="brand"><span class="mark">N</span> NexDocs</div>
+    <input id="docTitle" type="text" value="Untitled document" aria-label="Document title">
+    <select id="docSelect" aria-label="Open a saved document"></select>
+    <div class="spacer"></div>
+    <span class="hint">Offline · autosaves locally · Ctrl+P prints</span>
+  </div>
+
+  <div class="ribbon" role="toolbar" aria-label="Document tools">
+    <div class="rgroup"><div class="tools">
+      <button class="rbtn wide" id="btnNew" title="New document"><span class="ic">＋</span>New</button>
+      <button class="rbtn wide" id="btnDeleteDoc" title="Delete the active document"><span class="ic">🗑</span>Delete</button>
+      <button class="rbtn wide" id="btnSave" title="Save document JSON (Ctrl+S)"><span class="ic">💾</span>Save</button>
+      <button class="rbtn wide" id="btnOpenFile" title="Open a saved NexDocs JSON"><span class="ic">📂</span>Open</button>
+      <button class="rbtn wide" id="btnHtml" title="Download standalone HTML"><span class="ic">⬇</span>HTML</button>
+      <button class="rbtn wide" id="btnMd" title="Download Markdown"><span class="ic">⬇</span>MD</button>
+      <button class="rbtn wide" id="btnTxt" title="Download plain text"><span class="ic">⬇</span>TXT</button>
+      <button class="rbtn wide" id="btnPrint" title="Print (Ctrl+P)"><span class="ic">🖨</span>Print</button>
+      <input type="file" id="fileInput" accept=".json,application/json" hidden>
+    </div><div class="glabel">File</div></div>
+
+    <div class="rgroup"><div class="tools">
+      <button class="rbtn" id="btnUndo" title="Undo (Ctrl+Z)"><span class="ic">↶</span>Undo</button>
+      <button class="rbtn" id="btnRedo" title="Redo (Ctrl+Y)"><span class="ic">↷</span>Redo</button>
+      <button class="rbtn wide" id="btnFind" title="Find and replace (Ctrl+H)"><span class="ic">🔎</span>Find</button>
+    </div><div class="glabel">Edit</div></div>
+
+    <div class="rgroup"><div class="tools">
+      <select id="styleSel" title="Paragraph style" aria-label="Paragraph style">
+        <option value="p">Normal text</option>
+        <option value="h1">Heading 1</option>
+        <option value="h2">Heading 2</option>
+        <option value="h3">Heading 3</option>
+        <option value="blockquote">Quote</option>
+      </select>
+    </div><div class="glabel">Styles</div></div>
+
+    <div class="rgroup"><div class="tools">
+      <button class="rbtn" id="fmtBold" title="Bold (Ctrl+B)"><span class="ic">B</span></button>
+      <button class="rbtn" id="fmtItalic" title="Italic (Ctrl+I)"><span class="ic" style="font-style:italic">I</span></button>
+      <button class="rbtn" id="fmtUnderline" title="Underline (Ctrl+U)"><span class="ic" style="text-decoration:underline">U</span></button>
+      <button class="rbtn" id="fmtStrike" title="Strikethrough"><span class="ic" style="text-decoration:line-through">S</span></button>
+      <span class="vsep"></span>
+      <label title="Text color">A <input type="color" id="textColor" value="#17202b"></label>
+      <label title="Highlight color">🖍 <input type="color" id="hiliteColor" value="#fff3a3"></label>
+    </div><div class="glabel">Font</div></div>
+
+    <div class="rgroup"><div class="tools">
+      <button class="rbtn" id="alignL" title="Align left (Ctrl+L)"><span class="ic">⇤</span></button>
+      <button class="rbtn" id="alignC" title="Align center (Ctrl+E)"><span class="ic">⇔</span></button>
+      <button class="rbtn" id="alignR" title="Align right (Ctrl+R)"><span class="ic">⇥</span></button>
+      <span class="vsep"></span>
+      <button class="rbtn" id="listUl" title="Bullet list"><span class="ic">•≡</span></button>
+      <button class="rbtn" id="listOl" title="Numbered list"><span class="ic">1≡</span></button>
+      <button class="rbtn" id="indentBtn" title="Increase indent (Tab)"><span class="ic">⇨</span></button>
+      <button class="rbtn" id="outdentBtn" title="Decrease indent"><span class="ic">⇦</span></button>
+    </div><div class="glabel">Paragraph</div></div>
+
+    <div class="rgroup"><div class="tools">
+      <button class="rbtn wide" id="insLink" title="Insert link"><span class="ic">🔗</span>Link</button>
+      <button class="rbtn wide" id="insRule" title="Insert horizontal line"><span class="ic">―</span>Rule</button>
+      <button class="rbtn wide" id="insBreak" title="Insert page break"><span class="ic">⎯</span>Page break</button>
+    </div><div class="glabel">Insert</div></div>
+  </div>
+
+  <div class="findbar" id="findbar">
+    <label>Find <input type="text" id="findText" size="18"></label>
+    <label>Replace <input type="text" id="replaceText" size="18"></label>
+    <button class="rbtn wide" id="btnReplaceOne">Replace</button>
+    <button class="rbtn wide" id="btnReplaceAll">Replace all</button>
+    <span id="findStatus" style="color:var(--muted)"></span>
+    <span style="flex:1"></span>
+    <button class="rbtn wide" id="btnCloseFind">✕ Close</button>
+  </div>
+
+  <div class="desk" id="desk">
+    <div class="page" id="editor" contenteditable="true" spellcheck="true" aria-label="Document editor"></div>
+  </div>
+
+  <div class="statusbar">
+    <span id="statusWords">0 words</span><span id="statusChars">0 characters</span>
+    <span class="spacer"></span><span id="statusSaved">Saved locally</span>
+  </div>
+  <div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/*__CORE_START__*/
+/* Pure core: string transforms only, no DOM. Tests extract and run this. */
+
+function countWords(text) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).filter(Boolean).length;
+}
+
+function decodeEntities(text) {
+  return String(text)
+    .replaceAll("&nbsp;", " ")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&amp;", "&");
+}
+
+/**
+ * Convert the editor's HTML subset to Markdown. Handles headings,
+ * paragraphs, bold/italic/strike, links, lists, rules and line breaks.
+ * Deliberately simple string transforms: the editor only produces the
+ * markup these patterns describe.
+ */
+function htmlToMarkdown(html) {
+  let text = String(html || "");
+  // Order matters: structural passes that consume their closing tags
+  // (headings, list items) must run BEFORE generic block-end newlines,
+  // or the closing tags they look for are already gone.
+  text = text.replace(/<br\s*\/?>/gi, "\n");
+  text = text.replace(/<hr[^>]*>/gi, "\n\n---\n\n");
+  text = text.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_m, level, inner) => "\n" + "#".repeat(Number(level)) + " " + inner.trim() + "\n");
+  text = text.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, "- $1\n");
+  // Remaining block ends become newlines.
+  text = text.replace(/<\/(p|div|li|tr|blockquote)>/gi, "\n");
+  // Inline marks (non-greedy, same-tag nesting is not produced by the editor).
+  text = text.replace(/<(strong|b)>([\s\S]*?)<\/\1>/gi, "**$2**");
+  text = text.replace(/<(em|i)>([\s\S]*?)<\/\1>/gi, "*$2*");
+  text = text.replace(/<strike>([\s\S]*?)<\/strike>/gi, "~~$1~~");
+  text = text.replace(/<u>([\s\S]*?)<\/u>/gi, "_$1_");
+  text = text.replace(/<a\s[^>]*href=["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)");
+  text = text.replace(/<\/?(ul|ol|div|span|font|b|i|strong|em|u|strike|s)[^>]*>/gi, "");
+  text = text.replace(/<[^>]+>/g, "");
+  text = decodeEntities(text);
+  return text
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
+    .join("\n")
+    .trim() + "\n";
+}
+
+function htmlToPlainText(html) {
+  const withBreaks = String(html || "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, "\n")
+    .replace(/<[^>]+>/g, "");
+  return decodeEntities(withBreaks).replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+/** Wrap editor HTML in a standalone printable document for download. */
+function standaloneHtml(title, innerHtml) {
+  const safeTitle = String(title || "Document").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>" + safeTitle + "</title>\n" +
+    "<style>body{font-family:Georgia,serif;max-width:760px;margin:40px auto;padding:0 24px;line-height:1.6;color:#17202b}" +
+    "h1{font-size:28px}h2{font-size:21px}h3{font-size:17px}table{border-collapse:collapse}td,th{border:1px solid #b8c2d4;padding:4px 9px}" +
+    "@media print{body{margin:0 auto}}</style>\n</head>\n<body>\n" + innerHtml + "\n</body>\n</html>\n";
+}
+/*__CORE_END__*/
+
+/* --------------------------------- UI starts --------------------------------- */
+
+const $ = (id) => document.getElementById(id);
+const editor = $("editor");
+const STORE_KEY = "nexdocs.v1";
+
+let store = loadStore();
+let saveTimer = null;
+
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.docs) && parsed.docs.length) {
+        return { docs: parsed.docs, activeId: parsed.activeId || parsed.docs[0].id };
+      }
+    }
+  } catch (e) { /* fresh start below */ }
+  const id = "doc-" + Date.now();
+  return {
+    docs: [{
+      id,
+      title: "Untitled document",
+      html: "<h1>Welcome to NexDocs</h1><p>This document lives entirely on your machine — offline, no account, no server. Everything you type autosaves to this browser’s local storage.</p><p>Try the ribbon up top: <b>bold</b>, <i>italic</i>, headings, lists and links. Use <b>File → HTML</b> to download a standalone copy, <b>MD</b> for Markdown, or press <b>Ctrl+P</b> to print or save as PDF.</p><h2>Make it yours</h2><ul><li>Change the title above — it names the file you download.</li><li>Start a second document with <b>New</b>; switch from the dropdown in the top bar.</li><li>Delete this starter text and write your own.</li></ul>",
+      updatedAt: Date.now(),
+    }],
+    activeId: id,
+  };
+}
+
+function activeDoc() {
+  return store.docs.find((d) => d.id === store.activeId) || store.docs[0];
+}
+
+function persist() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* storage blocked/full */ }
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const doc = activeDoc();
+    if (doc) { doc.html = editor.innerHTML; doc.updatedAt = Date.now(); }
+    persist();
+    $("statusSaved").textContent = "Saved locally · " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }, 300);
+}
+
+function renderDocSelect() {
+  const sel = $("docSelect");
+  sel.innerHTML = "";
+  for (const doc of store.docs) {
+    const opt = document.createElement("option");
+    opt.value = doc.id;
+    opt.textContent = doc.title || "Untitled document";
+    sel.appendChild(opt);
+  }
+  sel.value = store.activeId;
+}
+
+function openDoc(id) {
+  const doc = store.docs.find((d) => d.id === id);
+  if (!doc) return;
+  const current = activeDoc();
+  if (current) current.html = editor.innerHTML;
+  store.activeId = id;
+  editor.innerHTML = doc.html || "";
+  $("docTitle").value = doc.title || "Untitled document";
+  renderDocSelect();
+  updateCounts();
+  persist();
+}
+
+function updateCounts() {
+  const text = editor.innerText || "";
+  $("statusWords").textContent = countWords(text) + (countWords(text) === 1 ? " word" : " words");
+  $("statusChars").textContent = text.length + " characters";
+}
+
+function toast(message) {
+  const t = $("toast");
+  t.textContent = message;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function download(filename, content, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+function safeName() {
+  const doc = activeDoc();
+  return ((doc && doc.title) || "document").replace(/[\\/:*?"<>|]/g, "-").trim() || "document";
+}
+
+function exec(command, arg) {
+  editor.focus();
+  try { document.execCommand(command, false, arg); } catch (e) { /* unsupported in this browser */ }
+  scheduleSave();
+  updateCounts();
+}
+
+/* ------------------------------ file actions ------------------------------ */
+
+$("btnNew").addEventListener("click", () => {
+  const current = activeDoc();
+  if (current) current.html = editor.innerHTML;
+  const id = "doc-" + Date.now();
+  store.docs.unshift({ id, title: "Untitled document", html: "<p><br></p>", updatedAt: Date.now() });
+  store.activeId = id;
+  editor.innerHTML = "<p><br></p>";
+  $("docTitle").value = "Untitled document";
+  renderDocSelect();
+  editor.focus();
+  persist();
+  toast("New document created");
+});
+
+$("btnDeleteDoc").addEventListener("click", () => {
+  if (store.docs.length <= 1) { toast("Keep at least one document"); return; }
+  const doc = activeDoc();
+  if (!confirm("Delete \"" + (doc.title || "Untitled document") + "\" permanently?")) return;
+  store.docs = store.docs.filter((d) => d.id !== doc.id);
+  store.activeId = store.docs[0].id;
+  openDoc(store.activeId);
+  persist();
+  toast("Deleted");
+});
+
+$("docSelect").addEventListener("change", (e) => openDoc(e.target.value));
+
+$("btnSave").addEventListener("click", () => {
+  const doc = activeDoc();
+  doc.html = editor.innerHTML;
+  doc.title = $("docTitle").value;
+  persist();
+  download(safeName() + ".nexdocs.json", JSON.stringify({ title: doc.title, html: doc.html }, null, 2), "application/json");
+  toast("Saved " + safeName() + ".nexdocs.json");
+});
+
+$("btnOpenFile").addEventListener("click", () => $("fileInput").click());
+$("fileInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    let html = "", title = "Untitled document";
+    if (typeof parsed.html === "string") { html = parsed.html; title = parsed.title || title; }
+    else if (typeof parsed === "string") html = parsed;
+    else throw new Error("Not a NexDocs file");
+    const id = "doc-" + Date.now();
+    store.docs.unshift({ id, title, html, updatedAt: Date.now() });
+    store.activeId = id;
+    editor.innerHTML = html;
+    $("docTitle").value = title;
+    renderDocSelect(); updateCounts(); persist();
+    toast("Opened " + file.name);
+  } catch (err) {
+    toast("Could not open that file: " + err.message);
+  }
+  e.target.value = "";
+});
+
+$("btnHtml").addEventListener("click", () => {
+  download(safeName() + ".html", standaloneHtml(activeDoc().title, editor.innerHTML), "text/html");
+  toast("Downloaded standalone HTML");
+});
+$("btnMd").addEventListener("click", () => {
+  download(safeName() + ".md", htmlToMarkdown(editor.innerHTML), "text/markdown");
+  toast("Downloaded Markdown");
+});
+$("btnTxt").addEventListener("click", () => {
+  download(safeName() + ".txt", htmlToPlainText(editor.innerHTML), "text/plain");
+  toast("Downloaded plain text");
+});
+$("btnPrint").addEventListener("click", () => window.print());
+
+/* ------------------------------ edit actions ------------------------------ */
+
+$("btnUndo").addEventListener("click", () => exec("undo"));
+$("btnRedo").addEventListener("click", () => exec("redo"));
+
+$("btnFind").addEventListener("click", () => {
+  const bar = $("findbar");
+  bar.classList.toggle("show");
+  if (bar.classList.contains("show")) $("findText").focus();
+});
+$("btnCloseFind").addEventListener("click", () => $("findbar").classList.remove("show"));
+
+function replaceInTextNodes(from, to, all) {
+  if (!from) return 0;
+  let count = 0;
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    if (!node.nodeValue.includes(from)) continue;
+    if (all) {
+      count += node.nodeValue.split(from).length - 1;
+      node.nodeValue = node.nodeValue.split(from).join(to);
+    } else if (count === 0) {
+      node.nodeValue = node.nodeValue.replace(from, to);
+      count = 1;
+    }
+  }
+  return count;
+}
+
+$("btnReplaceOne").addEventListener("click", () => {
+  const n = replaceInTextNodes($("findText").value, $("replaceText").value, false);
+  $("findStatus").textContent = n ? "1 replacement made" : "Not found";
+  if (n) { scheduleSave(); updateCounts(); }
+});
+$("btnReplaceAll").addEventListener("click", () => {
+  const n = replaceInTextNodes($("findText").value, $("replaceText").value, true);
+  $("findStatus").textContent = n ? n + " replacement(s) made" : "Not found";
+  if (n) { scheduleSave(); updateCounts(); }
+});
+
+document.addEventListener("keydown", (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    const doc = activeDoc();
+    doc.html = editor.innerHTML; doc.title = $("docTitle").value; persist();
+    toast("Saved locally");
+  } else if (mod && e.key.toLowerCase() === "h") {
+    e.preventDefault();
+    $("findbar").classList.add("show");
+    $("findText").focus();
+  }
+});
+
+/* ------------------------------ format actions ------------------------------ */
+
+$("styleSel").addEventListener("change", (e) => {
+  const v = e.target.value;
+  if (v === "blockquote") exec("formatBlock", "blockquote");
+  else exec("formatBlock", v);
+});
+$("fmtBold").addEventListener("click", () => exec("bold"));
+$("fmtItalic").addEventListener("click", () => exec("italic"));
+$("fmtUnderline").addEventListener("click", () => exec("underline"));
+$("fmtStrike").addEventListener("click", () => exec("strikeThrough"));
+$("textColor").addEventListener("input", (e) => exec("foreColor", e.target.value));
+$("hiliteColor").addEventListener("input", (e) => exec("hiliteColor", e.target.value));
+$("alignL").addEventListener("click", () => exec("justifyLeft"));
+$("alignC").addEventListener("click", () => exec("justifyCenter"));
+$("alignR").addEventListener("click", () => exec("justifyRight"));
+$("listUl").addEventListener("click", () => exec("insertUnorderedList"));
+$("listOl").addEventListener("click", () => exec("insertOrderedList"));
+$("indentBtn").addEventListener("click", () => exec("indent"));
+$("outdentBtn").addEventListener("click", () => exec("outdent"));
+$("insLink").addEventListener("click", () => {
+  const url = prompt("Link URL:", "https://");
+  if (url && url.trim() && url.trim() !== "https://") exec("createLink", url.trim());
+});
+$("insRule").addEventListener("click", () => exec("insertHorizontalRule"));
+$("insBreak").addEventListener("click", () => {
+  exec("insertHTML", '<div class="pagebreak"></div><p><br></p>');
+});
+
+$("docTitle").addEventListener("input", (e) => {
+  const doc = activeDoc();
+  if (doc) { doc.title = e.target.value; }
+  renderDocSelect();
+  scheduleSave();
+});
+
+editor.addEventListener("input", () => { scheduleSave(); updateCounts(); });
+
+/* init */
+{
+  const doc = activeDoc();
+  editor.innerHTML = doc ? (doc.html || "") : "";
+  $("docTitle").value = doc ? (doc.title || "Untitled document") : "Untitled document";
+  renderDocSelect();
+  updateCounts();
+}
+</script>
+</body>
+</html>

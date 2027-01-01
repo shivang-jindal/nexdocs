@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { describe, it } from 'node:test';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const html = fs.readFileSync(path.join(ROOT, 'nexdocs.html'), 'utf8');
+
+function scriptOf(doc) {
+  const m = /<script>([\s\S]*)<\/script>/.exec(doc);
+  assert.ok(m, 'page contains a script block');
+  return m[1];
+}
+
+function loadCore() {
+  const script = scriptOf(html);
+  const start = script.indexOf('/*__CORE_START__*/');
+  const end = script.indexOf('/*__CORE_END__*/');
+  assert.ok(start !== -1 && end > start, 'core markers present');
+  const ctx = {};
+  vm.runInNewContext(
+    script.slice(start, end) +
+      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities };',
+    ctx,
+  );
+  return ctx.__api;
+}
+
+const core = loadCore();
+
+describe('page structure', () => {
+  it('whole script parses', () => {
+    assert.doesNotThrow(() => new Function(scriptOf(html)));
+  });
+
+  it('has the ribbon groups and key controls', () => {
+    for (const needle of [
+      'id="btnHtml"', 'id="btnMd"', 'id="btnTxt"', 'id="btnPrint"',
+      'id="styleSel"', 'id="findText"', 'contenteditable',
+      'File', 'Styles', 'Paragraph', 'Insert',
+    ]) {
+      assert.ok(html.includes(needle), `missing ${needle}`);
+    }
+  });
+
+  it('prints A4 with chrome hidden and autosaves locally', () => {
+    assert.match(html, /@media print/);
+    assert.match(html, /size:A4/);
+    assert.match(html, /nexdocs\.v1/);
+    assert.match(html, /localStorage/);
+  });
+
+  it('makes no external requests (offline single file)', () => {
+    assert.ok(!/src="https?:\/\//.test(html), 'no external script src');
+    assert.ok(!/@import/.test(html), 'no CSS imports');
+  });
+});
+
+describe('countWords', () => {
+  it('counts words and handles empties', () => {
+    assert.equal(core.countWords(''), 0);
+    assert.equal(core.countWords('   '), 0);
+    assert.equal(core.countWords('one'), 1);
+    assert.equal(core.countWords('one  two\nthree\tfour'), 4);
+  });
+});
+
+describe('htmlToMarkdown', () => {
+  it('converts headings', () => {
+    assert.equal(core.htmlToMarkdown('<h1>Title</h1><p>Body</p>'), '# Title\nBody\n');
+    assert.equal(core.htmlToMarkdown('<h2>Sub</h2>'), '## Sub\n');
+  });
+
+  it('converts bold, italic, strike, underline and links', () => {
+    const md = core.htmlToMarkdown(
+      '<p><b>bold</b> and <i>italic</i> and <a href="https://example.com">a link</a></p>',
+    );
+    assert.equal(md, '**bold** and *italic* and [a link](https://example.com)\n');
+    assert.match(core.htmlToMarkdown('<p><strike>old</strike> <u>under</u></p>'), /~~old~~ _under_/);
+  });
+
+  it('converts lists and rules', () => {
+    const md = core.htmlToMarkdown('<ul><li>one</li><li>two</li></ul><hr><p>after</p>');
+    assert.match(md, /- one\n- two/);
+    assert.match(md, /---/);
+    assert.match(md, /after/);
+  });
+
+  it('decodes entities and strips editor chrome markup', () => {
+    const md = core.htmlToMarkdown('<p><span style="font-weight:bold">fish &amp; chips</span></p>');
+    assert.equal(md, 'fish & chips\n');
+  });
+
+  it('returns just a newline for empty input (never throws)', () => {
+    assert.equal(core.htmlToMarkdown(''), '\n');
+    assert.equal(core.htmlToMarkdown('<p><br></p>'), '\n');
+  });
+});
+
+describe('htmlToPlainText and standaloneHtml', () => {
+  it('extracts readable text with line breaks', () => {
+    assert.equal(core.htmlToPlainText('<p>Hello<br>world</p><p>Again</p>'), 'Hello\nworld\nAgain\n');
+  });
+
+  it('wraps a standalone printable document and escapes the title', () => {
+    const doc = core.standaloneHtml('<script>alert(1)</script>', '<p>Hi</p>');
+    assert.ok(!doc.includes('<script>alert'));
+    assert.match(doc, /&lt;script&gt;/);
+    assert.match(doc, /<p>Hi<\/p>/);
+    assert.match(doc, /@media print/);
+  });
+});
