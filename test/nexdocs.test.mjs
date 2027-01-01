@@ -117,12 +117,13 @@ describe('table builder and outline', () => {
 
   it('extracts headings in order with levels and clean text', () => {
     const outline = core.extractOutline('<h1>Main &amp; Title</h1><p>x</p><h2>Sub <b>now</b></h2><h3>Deep</h3>');
-    assert.deepEqual(outline, [
+    // Cross-realm (vm) objects fail deepStrictEqual prototype checks; normalize via JSON.
+    assert.deepEqual(JSON.parse(JSON.stringify(outline)), [
       { level: 1, text: 'Main & Title' },
       { level: 2, text: 'Sub now' },
       { level: 3, text: 'Deep' },
     ]);
-    assert.deepEqual(core.extractOutline('<p>none</p>'), []);
+    assert.deepEqual(JSON.parse(JSON.stringify(core.extractOutline('<p>none</p>'))), []);
   });
 
   it('page wires table insert, clear formatting, and the outline panel', () => {
