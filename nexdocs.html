@@ -42,6 +42,10 @@
 
   .findbar{background:#fff8e6;border-bottom:1px solid var(--line);display:none;align-items:center;gap:8px;padding:5px 14px;font-size:12px}
   .findbar.show{display:flex}
+  .outlinebar{background:#fff;border-bottom:1px solid var(--line);display:none;max-height:180px;overflow:auto;padding:6px 14px}
+  .outlinebar.show{display:block}
+  .outlinebar button{display:block;width:100%;text-align:left;padding:3px 8px;border-radius:4px;font-size:12.5px}
+  .outlinebar button:hover{background:var(--accent-soft)}
 
   .desk{flex:1;overflow:auto;padding:28px 16px 48px}
   .page{background:#fff;max-width:794px;min-height:1123px;margin:0 auto;padding:72px;box-shadow:0 2px 14px #0003;border-radius:2px;outline:none}
@@ -65,7 +69,7 @@
   @media print{
     @page{size:A4;margin:18mm}
     body{background:#fff}
-    .appbar,.ribbon,.findbar,.statusbar,.toast{display:none !important}
+    .appbar,.ribbon,.findbar,.outlinebar,.statusbar,.toast{display:none !important}
     .desk{overflow:visible;padding:0}
     .page{max-width:none;min-height:0;margin:0;padding:0;box-shadow:none}
     .page .pagebreak{break-after:page;border-top:0}
@@ -99,6 +103,7 @@
       <button class="rbtn" id="btnUndo" title="Undo (Ctrl+Z)"><span class="ic">↶</span>Undo</button>
       <button class="rbtn" id="btnRedo" title="Redo (Ctrl+Y)"><span class="ic">↷</span>Redo</button>
       <button class="rbtn wide" id="btnFind" title="Find and replace (Ctrl+H)"><span class="ic">🔎</span>Find</button>
+      <button class="rbtn wide" id="btnOutline" title="Document outline (headings)"><span class="ic">☰</span>Outline</button>
     </div><div class="glabel">Edit</div></div>
 
     <div class="rgroup"><div class="tools">
@@ -116,6 +121,7 @@
       <button class="rbtn" id="fmtItalic" title="Italic (Ctrl+I)"><span class="ic" style="font-style:italic">I</span></button>
       <button class="rbtn" id="fmtUnderline" title="Underline (Ctrl+U)"><span class="ic" style="text-decoration:underline">U</span></button>
       <button class="rbtn" id="fmtStrike" title="Strikethrough"><span class="ic" style="text-decoration:line-through">S</span></button>
+      <button class="rbtn" id="fmtClear" title="Clear formatting"><span class="ic">⌫</span></button>
       <span class="vsep"></span>
       <label title="Text color">A <input type="color" id="textColor" value="#17202b"></label>
       <label title="Highlight color">🖍 <input type="color" id="hiliteColor" value="#fff3a3"></label>
@@ -136,6 +142,7 @@
       <button class="rbtn wide" id="insLink" title="Insert link"><span class="ic">🔗</span>Link</button>
       <button class="rbtn wide" id="insRule" title="Insert horizontal line"><span class="ic">―</span>Rule</button>
       <button class="rbtn wide" id="insBreak" title="Insert page break"><span class="ic">⎯</span>Page break</button>
+      <button class="rbtn wide" id="insTable" title="Insert table"><span class="ic">▦</span>Table</button>
     </div><div class="glabel">Insert</div></div>
   </div>
 
@@ -148,6 +155,8 @@
     <span style="flex:1"></span>
     <button class="rbtn wide" id="btnCloseFind">✕ Close</button>
   </div>
+
+  <div class="outlinebar" id="outlinePanel" aria-label="Document outline"></div>
 
   <div class="desk" id="desk">
     <div class="page" id="editor" contenteditable="true" spellcheck="true" aria-label="Document editor"></div>
@@ -220,6 +229,33 @@ function htmlToPlainText(html) {
     .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, "\n")
     .replace(/<[^>]+>/g, "");
   return decodeEntities(withBreaks).replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+/** Build an editable table (header row + body rows) clamped to sane sizes. */
+function buildTableHtml(rows, cols) {
+  const rCount = Math.max(1, Math.min(50, Math.trunc(Number(rows) || 0) || 1));
+  const cCount = Math.max(1, Math.min(12, Math.trunc(Number(cols) || 0) || 1));
+  let html = "<table><tbody><tr>";
+  for (let c = 1; c <= cCount; c++) html += "<th>Header " + c + "</th>";
+  html += "</tr>";
+  for (let r = 0; r < rCount; r++) {
+    html += "<tr>";
+    for (let c = 0; c < cCount; c++) html += "<td><br></td>";
+    html += "</tr>";
+  }
+  return html + "</tbody></table><p><br></p>";
+}
+
+/** Headings in document order for the outline panel: [{level, text}]. */
+function extractOutline(html) {
+  const out = [];
+  const re = /<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi;
+  let m;
+  while ((m = re.exec(String(html || ""))) !== null) {
+    const text = decodeEntities(m[2].replace(/<[^>]+>/g, "")).trim();
+    if (text) out.push({ level: Number(m[1]), text });
+  }
+  return out;
 }
 
 /** Wrap editor HTML in a standalone printable document for download. */
@@ -430,6 +466,33 @@ $("btnFind").addEventListener("click", () => {
 });
 $("btnCloseFind").addEventListener("click", () => $("findbar").classList.remove("show"));
 
+function renderOutline() {
+  const panel = $("outlinePanel");
+  const items = extractOutline(editor.innerHTML);
+  if (!items.length) {
+    panel.innerHTML = '<p style="color:var(--muted);font-size:12px;margin:4px 8px">No headings yet — add Heading 1/2/3 styles and they will appear here.</p>';
+    return;
+  }
+  panel.innerHTML = "";
+  const headings = editor.querySelectorAll("h1, h2, h3, h4, h5, h6");
+  items.forEach((item, idx) => {
+    const btn = document.createElement("button");
+    btn.textContent = item.text;
+    btn.style.paddingLeft = 8 + (item.level - 1) * 18 + "px";
+    btn.addEventListener("click", () => {
+      const target = headings[idx];
+      if (target) { target.scrollIntoView({ block: "start", behavior: "smooth" }); editor.focus(); }
+    });
+    panel.appendChild(btn);
+  });
+}
+
+$("btnOutline").addEventListener("click", () => {
+  const panel = $("outlinePanel");
+  panel.classList.toggle("show");
+  if (panel.classList.contains("show")) renderOutline();
+});
+
 function replaceInTextNodes(from, to, all) {
   if (!from) return 0;
   let count = 0;
@@ -485,6 +548,7 @@ $("fmtBold").addEventListener("click", () => exec("bold"));
 $("fmtItalic").addEventListener("click", () => exec("italic"));
 $("fmtUnderline").addEventListener("click", () => exec("underline"));
 $("fmtStrike").addEventListener("click", () => exec("strikeThrough"));
+$("fmtClear").addEventListener("click", () => exec("removeFormat"));
 $("textColor").addEventListener("input", (e) => exec("foreColor", e.target.value));
 $("hiliteColor").addEventListener("input", (e) => exec("hiliteColor", e.target.value));
 $("alignL").addEventListener("click", () => exec("justifyLeft"));
@@ -502,6 +566,13 @@ $("insRule").addEventListener("click", () => exec("insertHorizontalRule"));
 $("insBreak").addEventListener("click", () => {
   exec("insertHTML", '<div class="pagebreak"></div><p><br></p>');
 });
+$("insTable").addEventListener("click", () => {
+  const rows = prompt("Table body rows (1-50):", "3");
+  if (rows === null) return;
+  const cols = prompt("Table columns (1-12):", "3");
+  if (cols === null) return;
+  exec("insertHTML", buildTableHtml(rows, cols));
+});
 
 $("docTitle").addEventListener("input", (e) => {
   const doc = activeDoc();
@@ -510,7 +581,10 @@ $("docTitle").addEventListener("input", (e) => {
   scheduleSave();
 });
 
-editor.addEventListener("input", () => { scheduleSave(); updateCounts(); });
+editor.addEventListener("input", () => {
+  scheduleSave(); updateCounts();
+  if ($("outlinePanel").classList.contains("show")) renderOutline();
+});
 
 /* init */
 {

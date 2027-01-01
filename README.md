@@ -21,9 +21,10 @@ Google-Docs-style ribbon on an A4 page canvas:
 - **File** — New, Delete, Save (JSON, `Ctrl+S`), Open (JSON), Download standalone HTML, Download Markdown, Download Plain Text, Print (`Ctrl+P`, A4 print stylesheet with all chrome hidden).
 - **Edit** — Undo/Redo, Find & Replace panel (`Ctrl+H`) with live replacement counts.
 - **Styles** — Normal text, Heading 1/2/3, Quote.
-- **Font** — Bold, Italic, Underline, Strikethrough, text color, highlight color.
+- **Font** — Bold, Italic, Underline, Strikethrough, clear formatting, text color, highlight color.
 - **Paragraph** — align left/center/right, bullet and numbered lists, indent/outdent.
-- **Insert** — links, horizontal rules, page breaks (which print as real page breaks).
+- **Insert** — links, horizontal rules, page breaks (which print as real page breaks), and tables (choose rows/columns; first row becomes headers, cells are editable).
+- **Outline panel** (Edit → Outline) — your Heading 1/2/3 structure listed live; click an entry to jump to it. Updates as you type while open.
 
 And around the page:
 

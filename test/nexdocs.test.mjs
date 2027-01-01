@@ -22,7 +22,7 @@ function loadCore() {
   const ctx = {};
   vm.runInNewContext(
     script.slice(start, end) +
-      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities };',
+      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities, buildTableHtml, extractOutline };',
     ctx,
   );
   return ctx.__api;
@@ -96,6 +96,39 @@ describe('htmlToMarkdown', () => {
   it('returns just a newline for empty input (never throws)', () => {
     assert.equal(core.htmlToMarkdown(''), '\n');
     assert.equal(core.htmlToMarkdown('<p><br></p>'), '\n');
+  });
+});
+
+describe('table builder and outline', () => {
+  it('builds a header row plus the requested body rows', () => {
+    const table = core.buildTableHtml(2, 3);
+    assert.equal((table.match(/<th>/g) || []).length, 3);
+    assert.equal((table.match(/<tr>/g) || []).length, 3); // header + 2 body
+    assert.match(table, /Header 1/);
+    assert.match(table, /Header 3/);
+  });
+
+  it('clamps absurd sizes', () => {
+    const table = core.buildTableHtml(999, 999);
+    assert.equal((table.match(/<th>/g) || []).length, 12);
+    assert.equal((table.match(/<tr>/g) || []).length, 51);
+    assert.match(core.buildTableHtml(0, 0), /Header 1/);
+  });
+
+  it('extracts headings in order with levels and clean text', () => {
+    const outline = core.extractOutline('<h1>Main &amp; Title</h1><p>x</p><h2>Sub <b>now</b></h2><h3>Deep</h3>');
+    assert.deepEqual(outline, [
+      { level: 1, text: 'Main & Title' },
+      { level: 2, text: 'Sub now' },
+      { level: 3, text: 'Deep' },
+    ]);
+    assert.deepEqual(core.extractOutline('<p>none</p>'), []);
+  });
+
+  it('page wires table insert, clear formatting, and the outline panel', () => {
+    for (const needle of ['id="insTable"', 'id="fmtClear"', 'id="outlinePanel"', 'id="btnOutline"']) {
+      assert.ok(html.includes(needle), `missing ${needle}`);
+    }
   });
 });
 
