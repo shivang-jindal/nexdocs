@@ -22,7 +22,7 @@ function loadCore() {
   const ctx = {};
   vm.runInNewContext(
     script.slice(start, end) +
-      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities, buildTableHtml, extractOutline, readingMinutes, buildTocHtml };',
+      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities, buildTableHtml, extractOutline, readingMinutes, buildTocHtml, SYMBOLS };',
     ctx,
   );
   return ctx.__api;
@@ -157,6 +157,20 @@ describe('reading time and contents builder', () => {
 
   it('page wires Contents insert and the reading-time status', () => {
     for (const needle of ['id="insToc"', 'id="statusRead"', 'buildTocHtml', 'readingMinutes']) {
+      assert.ok(html.includes(needle), `missing ${needle}`);
+    }
+  });
+});
+
+describe('symbols, spellcheck, focus mode', () => {
+  it('offers a useful symbol palette without duplicates in the currency set', () => {
+    assert.ok(core.SYMBOLS.length >= 25);
+    for (const ch of ['₹', '€', '✓', '★', '→', '—', '≥']) assert.ok(core.SYMBOLS.includes(ch), ch);
+    assert.equal(new Set(core.SYMBOLS).size, core.SYMBOLS.length);
+  });
+
+  it('page wires symbol palette, spellcheck toggle, and focus mode', () => {
+    for (const needle of ['id="insSymbols"', 'id="symbolbar"', 'id="btnSpell"', 'id="btnFocus"', 'id="exitFocus"', 'focus-mode']) {
       assert.ok(html.includes(needle), `missing ${needle}`);
     }
   });

@@ -23,7 +23,8 @@ Google-Docs-style ribbon on an A4 page canvas:
 - **Styles** — Normal text, Heading 1/2/3, Quote.
 - **Font** — Bold, Italic, Underline, Strikethrough, clear formatting, text color, highlight color.
 - **Paragraph** — align left/center/right, bullet and numbered lists, indent/outdent.
-- **Insert** — links, horizontal rules, page breaks (which print as real page breaks), tables (choose rows/columns; first row becomes headers, cells are editable), and a **Contents** list that links to your headings (anchors are assigned automatically and survive HTML/Markdown export).
+- **Insert** — links, horizontal rules, page breaks (which print as real page breaks), tables (choose rows/columns; first row becomes headers, cells are editable), a **Contents** list that links to your headings (anchors are assigned automatically and survive HTML/Markdown export), and a **Symbols** palette (currency, ticks, arrows, math and punctuation glyphs inserted at the caret).
+- **Spellcheck toggle** and **Focus mode** (hides all chrome for distraction-free writing; `Esc` or the Exit button leaves it) in the ribbon.
 - **Outline panel** (Edit → Outline) — your Heading 1/2/3 structure listed live; click an entry to jump to it. Updates as you type while open.
 
 And around the page:

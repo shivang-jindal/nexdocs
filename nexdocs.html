@@ -46,6 +46,14 @@
   .outlinebar.show{display:block}
   .outlinebar button{display:block;width:100%;text-align:left;padding:3px 8px;border-radius:4px;font-size:12.5px}
   .outlinebar button:hover{background:var(--accent-soft)}
+  .symbolbar{background:#fff;border-bottom:1px solid var(--line);display:none;flex-wrap:wrap;gap:2px;padding:6px 14px}
+  .symbolbar.show{display:flex}
+  .symbolbar button{min-width:32px;height:30px;border-radius:5px;font-size:15px}
+  .symbolbar button:hover{background:var(--accent-soft)}
+  body.focus-mode .appbar,body.focus-mode .ribbon,body.focus-mode .findbar,body.focus-mode .outlinebar{display:none !important}
+  body.focus-mode .desk{padding-top:14px}
+  #exitFocus{position:fixed;top:10px;right:12px;z-index:60;display:none;background:var(--navy);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px}
+  body.focus-mode #exitFocus{display:block}
 
   .desk{flex:1;overflow:auto;padding:28px 16px 48px}
   .page{background:#fff;max-width:794px;min-height:1123px;margin:0 auto;padding:72px;box-shadow:0 2px 14px #0003;border-radius:2px;outline:none}
@@ -73,7 +81,7 @@
   @media print{
     @page{size:A4;margin:18mm}
     body{background:#fff}
-    .appbar,.ribbon,.findbar,.outlinebar,.statusbar,.toast{display:none !important}
+    .appbar,.ribbon,.findbar,.outlinebar,.symbolbar,.statusbar,.toast,#exitFocus{display:none !important}
     .desk{overflow:visible;padding:0}
     .page{max-width:none;min-height:0;margin:0;padding:0;box-shadow:none}
     .page .pagebreak{break-after:page;border-top:0}
@@ -108,6 +116,8 @@
       <button class="rbtn" id="btnRedo" title="Redo (Ctrl+Y)"><span class="ic">↷</span>Redo</button>
       <button class="rbtn wide" id="btnFind" title="Find and replace (Ctrl+H)"><span class="ic">🔎</span>Find</button>
       <button class="rbtn wide" id="btnOutline" title="Document outline (headings)"><span class="ic">☰</span>Outline</button>
+      <button class="rbtn wide" id="btnSpell" title="Toggle spellcheck"><span class="ic">✓</span>Spellcheck</button>
+      <button class="rbtn wide" id="btnFocus" title="Focus mode — hide all chrome (Esc to exit)"><span class="ic">◎</span>Focus</button>
     </div><div class="glabel">Edit</div></div>
 
     <div class="rgroup"><div class="tools">
@@ -148,6 +158,7 @@
       <button class="rbtn wide" id="insBreak" title="Insert page break"><span class="ic">⎯</span>Page break</button>
       <button class="rbtn wide" id="insTable" title="Insert table"><span class="ic">▦</span>Table</button>
       <button class="rbtn wide" id="insToc" title="Insert a contents list linking to your headings"><span class="ic">☰</span>Contents</button>
+      <button class="rbtn wide" id="insSymbols" title="Insert a symbol"><span class="ic">Ω</span>Symbols</button>
     </div><div class="glabel">Insert</div></div>
   </div>
 
@@ -162,6 +173,8 @@
   </div>
 
   <div class="outlinebar" id="outlinePanel" aria-label="Document outline"></div>
+  <div class="symbolbar" id="symbolbar" aria-label="Symbols"></div>
+  <button id="exitFocus" title="Exit focus mode (Esc)">Exit focus (Esc)</button>
 
   <div class="desk" id="desk">
     <div class="page" id="editor" contenteditable="true" spellcheck="true" aria-label="Document editor"></div>
@@ -286,6 +299,13 @@ function buildTocHtml(items) {
   });
   return html + "</ul></nav><p><br></p>";
 }
+
+/** Symbols offered by the Insert → Symbols palette. */
+const SYMBOLS = [
+  "₹", "€", "£", "$", "✓", "✔", "✗", "★", "☆", "→", "←", "↑", "↓",
+  "—", "–", "•", "·", "°", "%", "±", "×", "÷", "≥", "≤", "≠", "∞",
+  "©", "®", "™", "¶", "§", "❤", "✉", "☎",
+];
 
 /** Wrap editor HTML in a standalone printable document for download. */
 function standaloneHtml(title, innerHtml) {
@@ -556,6 +576,11 @@ $("btnReplaceAll").addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("focus-mode")) {
+    document.body.classList.remove("focus-mode");
+    $("btnFocus").classList.remove("on");
+    return;
+  }
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === "s") {
     e.preventDefault();
@@ -608,6 +633,38 @@ $("insToc").addEventListener("click", () => {
   });
   exec("insertHTML", buildTocHtml(items));
   scheduleSave();
+});
+
+$("btnSpell").addEventListener("click", (e) => {
+  editor.spellcheck = !editor.spellcheck;
+  e.currentTarget.classList.toggle("on", editor.spellcheck);
+  toast("Spellcheck " + (editor.spellcheck ? "on" : "off"));
+});
+
+$("btnFocus").addEventListener("click", () => {
+  document.body.classList.add("focus-mode");
+  $("btnFocus").classList.add("on");
+  editor.focus();
+});
+$("exitFocus").addEventListener("click", () => {
+  document.body.classList.remove("focus-mode");
+  $("btnFocus").classList.remove("on");
+});
+
+$("insSymbols").addEventListener("click", () => {
+  const bar = $("symbolbar");
+  if (!bar.children.length) {
+    for (const ch of SYMBOLS) {
+      const btn = document.createElement("button");
+      btn.textContent = ch;
+      btn.title = "Insert " + ch;
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("click", () => exec("insertText", ch));
+      bar.appendChild(btn);
+    }
+  }
+  bar.classList.toggle("show");
+  $("insSymbols").classList.toggle("on", bar.classList.contains("show"));
 });
 
 $("insTable").addEventListener("click", () => {
