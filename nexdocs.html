@@ -159,6 +159,8 @@
       <button class="rbtn wide" id="insTable" title="Insert table"><span class="ic">▦</span>Table</button>
       <button class="rbtn wide" id="insToc" title="Insert a contents list linking to your headings"><span class="ic">☰</span>Contents</button>
       <button class="rbtn wide" id="insSymbols" title="Insert a symbol"><span class="ic">Ω</span>Symbols</button>
+      <button class="rbtn wide" id="insDate" title="Insert today's date"><span class="ic">📅</span>Date</button>
+      <button class="rbtn wide" id="insTime" title="Insert current time"><span class="ic">🕐</span>Time</button>
     </div><div class="glabel">Insert</div></div>
   </div>
 
@@ -182,6 +184,7 @@
 
   <div class="statusbar">
     <span id="statusWords">0 words</span><span id="statusChars">0 characters</span><span id="statusRead">—</span>
+    <label>Goal <input type="number" id="goalInput" min="0" step="100" placeholder="words" style="width:76px;background:transparent;border-color:#ffffff44;color:#fff" aria-label="Word goal"> <span id="goalStatus"></span></label>
     <span class="spacer"></span><span id="statusSaved">Saved locally</span>
   </div>
   <div class="toast" id="toast"></div>
@@ -307,6 +310,32 @@ const SYMBOLS = [
   "©", "®", "™", "¶", "§", "❤", "✉", "☎",
 ];
 
+/** Progress toward a word-count goal: percent complete (capped), words left, met flag. */
+function goalProgress(words, goal) {
+  const w = Math.max(0, Math.trunc(Number(words) || 0));
+  const g = Math.max(0, Math.trunc(Number(goal) || 0));
+  if (g === 0) return { percent: 0, remaining: 0, met: false };
+  return {
+    percent: Math.min(100, Math.round((w / g) * 100)),
+    remaining: Math.max(0, g - w),
+    met: w >= g,
+  };
+}
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Human date like "2 Jan 2027" (local time of the given Date). */
+function formatDisplayDate(date) {
+  return `${date.getDate()} ${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/** 24-hour clock time like "09:05". */
+function formatDisplayTime(date) {
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
 /** Wrap editor HTML in a standalone printable document for download. */
 function standaloneHtml(title, innerHtml) {
   const safeTitle = String(title || "Document").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -398,6 +427,11 @@ function updateCounts() {
   $("statusChars").textContent = text.length + " characters";
   const mins = readingMinutes(words);
   $("statusRead").textContent = mins ? "≈ " + mins + " min read" : "—";
+  const goal = Number($("goalInput").value) || 0;
+  const progress = goalProgress(words, goal);
+  $("goalStatus").textContent = goal > 0
+    ? (progress.met ? "goal reached ✓" : `${progress.percent}% of ${goal.toLocaleString()} · ${progress.remaining.toLocaleString()} to go`)
+    : "";
 }
 
 function toast(message) {
@@ -667,6 +701,14 @@ $("insSymbols").addEventListener("click", () => {
   $("insSymbols").classList.toggle("on", bar.classList.contains("show"));
 });
 
+$("insDate").addEventListener("click", () => exec("insertText", formatDisplayDate(new Date())));
+$("insTime").addEventListener("click", () => exec("insertText", formatDisplayTime(new Date())));
+
+$("goalInput").addEventListener("input", () => {
+  try { localStorage.setItem("nexdocs.goal", String(Math.max(0, Math.trunc(Number($("goalInput").value) || 0)))); } catch (e) { /* ignore */ }
+  updateCounts();
+});
+
 $("insTable").addEventListener("click", () => {
   const rows = prompt("Table body rows (1-50):", "3");
   if (rows === null) return;
@@ -689,6 +731,10 @@ editor.addEventListener("input", () => {
 
 /* init */
 {
+  try {
+    const savedGoal = localStorage.getItem("nexdocs.goal");
+    if (savedGoal) $("goalInput").value = savedGoal;
+  } catch (e) { /* ignore */ }
   const doc = activeDoc();
   editor.innerHTML = doc ? (doc.html || "") : "";
   $("docTitle").value = doc ? (doc.title || "Untitled document") : "Untitled document";

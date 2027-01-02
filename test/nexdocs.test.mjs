@@ -22,7 +22,7 @@ function loadCore() {
   const ctx = {};
   vm.runInNewContext(
     script.slice(start, end) +
-      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities, buildTableHtml, extractOutline, readingMinutes, buildTocHtml, SYMBOLS };',
+      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities, buildTableHtml, extractOutline, readingMinutes, buildTocHtml, SYMBOLS, goalProgress, formatDisplayDate, formatDisplayTime };',
     ctx,
   );
   return ctx.__api;
@@ -171,6 +171,29 @@ describe('symbols, spellcheck, focus mode', () => {
 
   it('page wires symbol palette, spellcheck toggle, and focus mode', () => {
     for (const needle of ['id="insSymbols"', 'id="symbolbar"', 'id="btnSpell"', 'id="btnFocus"', 'id="exitFocus"', 'focus-mode']) {
+      assert.ok(html.includes(needle), `missing ${needle}`);
+    }
+  });
+});
+
+describe('word goal and date/time insert', () => {
+  it('goalProgress reports percent, remaining, and met (goal 0 = unset)', () => {
+    const gp = (w, g) => JSON.parse(JSON.stringify(core.goalProgress(w, g)));
+    assert.deepEqual(gp(0, 0), { percent: 0, remaining: 0, met: false });
+    assert.deepEqual(gp(250, 1000), { percent: 25, remaining: 750, met: false });
+    assert.deepEqual(gp(1500, 1000), { percent: 100, remaining: 0, met: true });
+    assert.deepEqual(gp(1000, 1000), { percent: 100, remaining: 0, met: true });
+  });
+
+  it('formats dates and times from a Date', () => {
+    const d = new Date(2027, 0, 2, 9, 5);
+    assert.equal(core.formatDisplayDate(d), '2 Jan 2027');
+    assert.equal(core.formatDisplayTime(d), '09:05');
+    assert.equal(core.formatDisplayTime(new Date(2027, 11, 25, 23, 59)), '23:59');
+  });
+
+  it('page wires goal input and date/time insert buttons', () => {
+    for (const needle of ['id="goalInput"', 'id="insDate"', 'id="insTime"', 'goalProgress']) {
       assert.ok(html.includes(needle), `missing ${needle}`);
     }
   });
