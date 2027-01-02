@@ -23,14 +23,14 @@ Google-Docs-style ribbon on an A4 page canvas:
 - **Styles** — Normal text, Heading 1/2/3, Quote.
 - **Font** — Bold, Italic, Underline, Strikethrough, clear formatting, text color, highlight color.
 - **Paragraph** — align left/center/right, bullet and numbered lists, indent/outdent.
-- **Insert** — links, horizontal rules, page breaks (which print as real page breaks), and tables (choose rows/columns; first row becomes headers, cells are editable).
+- **Insert** — links, horizontal rules, page breaks (which print as real page breaks), tables (choose rows/columns; first row becomes headers, cells are editable), and a **Contents** list that links to your headings (anchors are assigned automatically and survive HTML/Markdown export).
 - **Outline panel** (Edit → Outline) — your Heading 1/2/3 structure listed live; click an entry to jump to it. Updates as you type while open.
 
 And around the page:
 
 - **Multiple documents** — switch from the dropdown in the top bar; the title field renames the active document everywhere (list and downloads).
 - **Autosave** to local storage as you type, with a "Saved locally" timestamp in the status bar.
-- **Word/character counts** update live in the status bar.
+- **Word/character counts and reading time** (≈200 wpm) update live in the status bar.
 - Markdown export converts headings, emphasis, links, lists and rules; HTML export downloads a standalone printable document with its own styles baked in.
 
 Keyboard: `Ctrl+B/I/U` formatting, `Ctrl+Z/Y` undo/redo, `Ctrl+S` save, `Ctrl+H` find & replace, `Ctrl+P` print.

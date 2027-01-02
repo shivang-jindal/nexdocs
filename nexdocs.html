@@ -60,6 +60,10 @@
   .page hr{border:0;border-top:1px solid var(--line);margin:1em 0}
   .page .pagebreak{border-top:2px dashed var(--accent);margin:1.2em 0;position:relative;height:0}
   .page .pagebreak::after{content:"page break";position:absolute;right:0;top:-9px;background:#fff;color:var(--accent);font-size:10px;padding:0 6px}
+  .page .toc{border:1px solid var(--line);border-radius:8px;padding:10px 18px;background:#f7f9fc;margin:.6em 0}
+  .page .toc ul{list-style:none;padding-left:0;margin:.3em 0}
+  .page .toc li{margin:2px 0}
+  .page .toc a{text-decoration:none}
 
   .statusbar{background:var(--navy);color:#c4d2e8;font-size:11.5px;padding:3px 12px;display:flex;gap:18px}
   .statusbar .spacer{flex:1}
@@ -143,6 +147,7 @@
       <button class="rbtn wide" id="insRule" title="Insert horizontal line"><span class="ic">―</span>Rule</button>
       <button class="rbtn wide" id="insBreak" title="Insert page break"><span class="ic">⎯</span>Page break</button>
       <button class="rbtn wide" id="insTable" title="Insert table"><span class="ic">▦</span>Table</button>
+      <button class="rbtn wide" id="insToc" title="Insert a contents list linking to your headings"><span class="ic">☰</span>Contents</button>
     </div><div class="glabel">Insert</div></div>
   </div>
 
@@ -163,7 +168,7 @@
   </div>
 
   <div class="statusbar">
-    <span id="statusWords">0 words</span><span id="statusChars">0 characters</span>
+    <span id="statusWords">0 words</span><span id="statusChars">0 characters</span><span id="statusRead">—</span>
     <span class="spacer"></span><span id="statusSaved">Saved locally</span>
   </div>
   <div class="toast" id="toast"></div>
@@ -258,6 +263,30 @@ function extractOutline(html) {
   return out;
 }
 
+/** Estimated reading time at ~200 wpm, in whole minutes (0 for empty text). */
+function readingMinutes(wordCount) {
+  const words = Math.max(0, Math.trunc(Number(wordCount) || 0));
+  return words === 0 ? 0 : Math.ceil(words / 200);
+}
+
+function escapeHtmlText(text) {
+  return String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/**
+ * Build a contents list linking to heading anchors (#nx-h0, #nx-h1, … in
+ * document order). The caller assigns those ids to the headings first.
+ */
+function buildTocHtml(items) {
+  if (!items.length) return "";
+  let html = '<nav class="toc"><p><b>Contents</b></p><ul>';
+  items.forEach((item, i) => {
+    const indent = Math.max(0, (item.level - 1) * 18);
+    html += `<li style="margin-left:${indent}px"><a href="#nx-h${i}">${escapeHtmlText(item.text)}</a></li>`;
+  });
+  return html + "</ul></nav><p><br></p>";
+}
+
 /** Wrap editor HTML in a standalone printable document for download. */
 function standaloneHtml(title, innerHtml) {
   const safeTitle = String(title || "Document").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -344,8 +373,11 @@ function openDoc(id) {
 
 function updateCounts() {
   const text = editor.innerText || "";
-  $("statusWords").textContent = countWords(text) + (countWords(text) === 1 ? " word" : " words");
+  const words = countWords(text);
+  $("statusWords").textContent = words + (words === 1 ? " word" : " words");
   $("statusChars").textContent = text.length + " characters";
+  const mins = readingMinutes(words);
+  $("statusRead").textContent = mins ? "≈ " + mins + " min read" : "—";
 }
 
 function toast(message) {
@@ -566,6 +598,18 @@ $("insRule").addEventListener("click", () => exec("insertHorizontalRule"));
 $("insBreak").addEventListener("click", () => {
   exec("insertHTML", '<div class="pagebreak"></div><p><br></p>');
 });
+$("insToc").addEventListener("click", () => {
+  const headings = editor.querySelectorAll("h1, h2, h3, h4, h5, h6");
+  if (!headings.length) { toast("Add a heading first (Styles menu), then insert Contents"); return; }
+  const items = [];
+  headings.forEach((h, i) => {
+    h.id = "nx-h" + i;
+    items.push({ level: Number(h.tagName.slice(1)), text: h.textContent.trim() });
+  });
+  exec("insertHTML", buildTocHtml(items));
+  scheduleSave();
+});
+
 $("insTable").addEventListener("click", () => {
   const rows = prompt("Table body rows (1-50):", "3");
   if (rows === null) return;

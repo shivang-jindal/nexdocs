@@ -22,7 +22,7 @@ function loadCore() {
   const ctx = {};
   vm.runInNewContext(
     script.slice(start, end) +
-      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities, buildTableHtml, extractOutline };',
+      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities, buildTableHtml, extractOutline, readingMinutes, buildTocHtml };',
     ctx,
   );
   return ctx.__api;
@@ -128,6 +128,35 @@ describe('table builder and outline', () => {
 
   it('page wires table insert, clear formatting, and the outline panel', () => {
     for (const needle of ['id="insTable"', 'id="fmtClear"', 'id="outlinePanel"', 'id="btnOutline"']) {
+      assert.ok(html.includes(needle), `missing ${needle}`);
+    }
+  });
+});
+
+describe('reading time and contents builder', () => {
+  it('estimates minutes at 200 wpm, ceil, zero for empty', () => {
+    assert.equal(core.readingMinutes(0), 0);
+    assert.equal(core.readingMinutes(1), 1);
+    assert.equal(core.readingMinutes(200), 1);
+    assert.equal(core.readingMinutes(201), 2);
+    assert.equal(core.readingMinutes(1000), 5);
+  });
+
+  it('builds anchored TOC entries in order with escaping and indent', () => {
+    const toc = core.buildTocHtml([
+      { level: 1, text: 'Intro <draft>' },
+      { level: 2, text: 'Setup & Go' },
+      { level: 1, text: 'End' },
+    ]);
+    assert.match(toc, /href="#nx-h0"/);
+    assert.match(toc, /href="#nx-h2"/);
+    assert.ok(!toc.includes('<draft>'), 'heading text is escaped');
+    assert.match(toc, /margin-left:18px/);
+    assert.equal(core.buildTocHtml([]), '');
+  });
+
+  it('page wires Contents insert and the reading-time status', () => {
+    for (const needle of ['id="insToc"', 'id="statusRead"', 'buildTocHtml', 'readingMinutes']) {
       assert.ok(html.includes(needle), `missing ${needle}`);
     }
   });
