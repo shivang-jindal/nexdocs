@@ -22,7 +22,7 @@ function loadCore() {
   const ctx = {};
   vm.runInNewContext(
     script.slice(start, end) +
-      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities, buildTableHtml, extractOutline, readingMinutes, buildTocHtml, SYMBOLS, goalProgress, formatDisplayDate, formatDisplayTime };',
+      '\n;globalThis.__api = { countWords, htmlToMarkdown, htmlToPlainText, standaloneHtml, decodeEntities, buildTableHtml, extractOutline, readingMinutes, buildTocHtml, SYMBOLS, goalProgress, formatDisplayDate, formatDisplayTime, countOccurrences };',
     ctx,
   );
   return ctx.__api;
@@ -194,6 +194,23 @@ describe('word goal and date/time insert', () => {
 
   it('page wires goal input and date/time insert buttons', () => {
     for (const needle of ['id="goalInput"', 'id="insDate"', 'id="insTime"', 'goalProgress']) {
+      assert.ok(html.includes(needle), `missing ${needle}`);
+    }
+  });
+});
+
+describe('find counting and super/subscript', () => {
+  it('countOccurrences counts non-overlapping exact matches', () => {
+    assert.equal(core.countOccurrences('hello world hello', 'hello'), 2);
+    assert.equal(core.countOccurrences('aaaa', 'aa'), 2);
+    assert.equal(core.countOccurrences('aaa', 'aa'), 1);
+    assert.equal(core.countOccurrences('Hello hello', 'hello'), 1); // case-sensitive, like Replace
+    assert.equal(core.countOccurrences('anything', ''), 0);
+    assert.equal(core.countOccurrences('', 'x'), 0);
+  });
+
+  it('page wires superscript, subscript, and live find count', () => {
+    for (const needle of ['id="fmtSup"', 'id="fmtSub"', 'countOccurrences']) {
       assert.ok(html.includes(needle), `missing ${needle}`);
     }
   });

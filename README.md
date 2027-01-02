@@ -19,9 +19,9 @@ There is nothing to build and nothing to install. One file *is* the app.
 Google-Docs-style ribbon on an A4 page canvas:
 
 - **File** — New, Delete, Save (JSON, `Ctrl+S`), Open (JSON), Download standalone HTML, Download Markdown, Download Plain Text, Print (`Ctrl+P`, A4 print stylesheet with all chrome hidden).
-- **Edit** — Undo/Redo, Find & Replace panel (`Ctrl+H`) with live replacement counts.
+- **Edit** — Undo/Redo, Find & Replace panel (`Ctrl+H`) with live match counts as you type and replacement counts.
 - **Styles** — Normal text, Heading 1/2/3, Quote.
-- **Font** — Bold, Italic, Underline, Strikethrough, clear formatting, text color, highlight color.
+- **Font** — Bold, Italic, Underline, Strikethrough, Superscript/Subscript (x² / x₂), clear formatting, text color, highlight color.
 - **Paragraph** — align left/center/right, bullet and numbered lists, indent/outdent.
 - **Insert** — links, horizontal rules, page breaks (which print as real page breaks), tables (choose rows/columns; first row becomes headers, cells are editable), a **Contents** list that links to your headings (anchors are assigned automatically and survive HTML/Markdown export), and a **Symbols** palette (currency, ticks, arrows, math and punctuation glyphs inserted at the caret).
 - **Spellcheck toggle** and **Focus mode** (hides all chrome for distraction-free writing; `Esc` or the Exit button leaves it) in the ribbon.

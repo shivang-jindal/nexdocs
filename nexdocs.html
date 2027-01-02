@@ -135,6 +135,8 @@
       <button class="rbtn" id="fmtItalic" title="Italic (Ctrl+I)"><span class="ic" style="font-style:italic">I</span></button>
       <button class="rbtn" id="fmtUnderline" title="Underline (Ctrl+U)"><span class="ic" style="text-decoration:underline">U</span></button>
       <button class="rbtn" id="fmtStrike" title="Strikethrough"><span class="ic" style="text-decoration:line-through">S</span></button>
+      <button class="rbtn" id="fmtSup" title="Superscript"><span class="ic">x²</span></button>
+      <button class="rbtn" id="fmtSub" title="Subscript"><span class="ic">x₂</span></button>
       <button class="rbtn" id="fmtClear" title="Clear formatting"><span class="ic">⌫</span></button>
       <span class="vsep"></span>
       <label title="Text color">A <input type="color" id="textColor" value="#17202b"></label>
@@ -334,6 +336,21 @@ function formatDisplayTime(date) {
   const hh = String(date.getHours()).padStart(2, "0");
   const mm = String(date.getMinutes()).padStart(2, "0");
   return `${hh}:${mm}`;
+}
+
+/** Non-overlapping occurrences of needle in haystack (exact, case-sensitive — matches Replace). */
+function countOccurrences(haystack, needle) {
+  const hay = String(haystack || "");
+  const ndl = String(needle || "");
+  if (!ndl) return 0;
+  let count = 0;
+  let from = 0;
+  for (;;) {
+    const at = hay.indexOf(ndl, from);
+    if (at === -1) return count;
+    count++;
+    from = at + ndl.length;
+  }
 }
 
 /** Wrap editor HTML in a standalone printable document for download. */
@@ -639,6 +656,14 @@ $("fmtBold").addEventListener("click", () => exec("bold"));
 $("fmtItalic").addEventListener("click", () => exec("italic"));
 $("fmtUnderline").addEventListener("click", () => exec("underline"));
 $("fmtStrike").addEventListener("click", () => exec("strikeThrough"));
+$("fmtSup").addEventListener("click", () => exec("superscript"));
+$("fmtSub").addEventListener("click", () => exec("subscript"));
+
+$("findText").addEventListener("input", () => {
+  const needle = $("findText").value;
+  const n = countOccurrences(editor.innerText || "", needle);
+  $("findStatus").textContent = needle ? `${n} match${n === 1 ? "" : "es"}` : "";
+});
 $("fmtClear").addEventListener("click", () => exec("removeFormat"));
 $("textColor").addEventListener("input", (e) => exec("foreColor", e.target.value));
 $("hiliteColor").addEventListener("input", (e) => exec("hiliteColor", e.target.value));
